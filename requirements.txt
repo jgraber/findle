@@ -1,0 +1,10 @@
+# Dependencies for running the pytest suite in tests/ (Python 3.10+).
+#   python -m venv .venv && . .venv/Scripts/activate   # Windows
+#   pip install -r requirements.txt
+#   pytest tests/ -v
+#
+# Versions pinned to a known-good lower bound; bump as needed.
+
+pytest>=9.1.1        # test runner
+mcp>=1.28.1          # MCP client SDK (ClientSession, streamable_http_client)
+httpx>=0.28.1        # async HTTP client used to pass the bearer header in test_stack.py

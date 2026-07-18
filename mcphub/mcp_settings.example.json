@@ -1,0 +1,64 @@
+{
+  "mcpServers": {
+    "web-search": {
+      "type": "streamable-http",
+      "url": "http://mcp-searxng:3000/mcp"
+    },
+    "fetch": {
+      "type": "streamable-http",
+      "url": "http://fetch:8080/mcp"
+    },
+    "fetch-js": {
+      "type": "sse",
+      "url": "http://crawl4ai:11235/mcp/sse",
+      "enableKeepAlive": true,
+      "headers": {
+        "Authorization": "Bearer REPLACE_WITH_CRAWL4AI_API_TOKEN"
+      }
+    }
+  },
+  "systemConfig": {
+    "routing": {
+      "enableBearerAuth": true,
+      "bearerAuthHeaderName": "Authorization"
+    },
+    "oauthServer": {
+      "enabled": true,
+      "accessTokenLifetime": 3600,
+      "refreshTokenLifetime": 1209600,
+      "authorizationCodeLifetime": 300,
+      "requireClientSecret": true,
+      "allowedScopes": [
+        "read",
+        "write"
+      ],
+      "requireState": true,
+      "dynamicRegistration": {
+        "enabled": false,
+        "allowedGrantTypes": [
+          "authorization_code",
+          "refresh_token"
+        ],
+        "requiresAuthentication": true
+      }
+    }
+  },
+  "users": [
+    {
+      "username": "admin",
+      "password": "REPLACE_WITH_BCRYPT_HASH_OF_YOUR_ADMIN_PASSWORD",
+      "isAdmin": true
+    }
+  ],
+  "bearerKeys": [
+    {
+      "id": "REPLACE_WITH_A_UUID",
+      "name": "local-clients",
+      "token": "REPLACE_WITH_A_RANDOM_BEARER_TOKEN",
+      "enabled": true,
+      "kind": "system",
+      "accessType": "all"
+    }
+  ],
+  "oauthClients": []
+}

@@ -1,0 +1,11 @@
+.env
+
+# mcphub writes secrets here at runtime (bearer token, OAuth client secrets,
+# admin password hash). Keep it local; commit mcp_settings.example.json instead.
+mcphub/mcp_settings.json
+
+# mcphub runtime data (bind-mounted so non-root mcphub can write to it).
+mcphub/data/
+
+# cache for pytest
+tests/__pycache__/

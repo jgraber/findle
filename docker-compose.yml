@@ -1,0 +1,88 @@
+name: findle
+
+# Local web-search + fetch-as-markdown, aggregated behind ONE MCP endpoint
+# (mcphub) for LM Studio, Claude Code, GSD Pi and OpenCode.
+#
+# Single client-facing endpoint (streamable HTTP):
+#   http://localhost:8800/mcp        -> all tools (search + fetch + fetch-js)
+#   http://localhost:8800/           -> mcphub admin dashboard
+#
+# The three capability servers are internal-only; only mcphub is published.
+
+services:
+  # --- Search backend: fully local metasearch, no API key. Internal only. ---
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    user: "977:977"                          # run as the image's built-in searxng user, not root
+    security_opt: ["no-new-privileges:true"]  # block setuid privilege escalation
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8080/
+      - SEARXNG_SECRET=${SEARXNG_SECRET}
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    networks: [mcpnet]
+    restart: unless-stopped
+
+  # --- Search over MCP (streamable HTTP). Wraps SearXNG's JSON API. ---
+  mcp-searxng:
+    image: isokoliuk/mcp-searxng:latest
+    container_name: mcp-searxng
+    security_opt: ["no-new-privileges:true"]  # image already runs as uid 1000
+    environment:
+      - SEARXNG_URL=http://searxng:8080
+      - MCP_HTTP_PORT=3000
+      # Bind all interfaces so mcphub can reach it on the docker network
+      # (defaults to 127.0.0.1, which is why web-search saw 0 tools).
+      # Internal-only (no published port); harden via MCP_HTTP_HARDEN if exposing.
+      - MCP_HTTP_HOST=0.0.0.0
+    depends_on: [searxng]
+    networks: [mcpnet]
+    restart: unless-stopped
+
+  # --- Lightweight fetch -> markdown (static HTML). ---
+  # zcaceres/fetch-mcp is stdio-only; supergateway exposes it as streamable HTTP.
+  fetch:
+    build: ./fetch
+    container_name: mcp-fetch
+    init: true                               # proper PID 1: forward signals + reap zombies
+    security_opt: ["no-new-privileges:true"]  # image runs as uid 1000 (node), see fetch/Dockerfile
+    networks: [mcpnet]
+    restart: unless-stopped
+
+  # --- JS-rendering fetch -> markdown (Playwright/Chromium). Native MCP SSE. ---
+  crawl4ai:
+    image: unclecode/crawl4ai:latest
+    container_name: crawl4ai
+    security_opt: ["no-new-privileges:true"]  # image already runs as uid 999 (appuser)
+    environment:
+      # Setting a token unlocks the all-interfaces bind AND makes crawl4ai
+      # require this token on every route (incl. /mcp/sse). mcphub sends it
+      # via the fetch-js "headers" entry in mcp_settings.json.
+      - CRAWL4AI_API_TOKEN=${CRAWL4AI_API_TOKEN}
+    shm_size: "1g"
+    networks: [mcpnet]
+    restart: unless-stopped
+
+  # --- Aggregating gateway: merges the three servers into one /mcp endpoint. ---
+  mcphub:
+    image: samanhappy/mcphub:latest
+    container_name: mcphub
+    user: "65534:65534"                      # run as nobody, not root
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      - ADMIN_PASSWORD=${MCPHUB_ADMIN_PASSWORD}
+      - HOME=/tmp                            # nobody has no home; corepack/pnpm need a writable HOME
+    volumes:
+      - ./mcphub/mcp_settings.json:/app/mcp_settings.json:rw
+      # bind mount (not a named volume) so a non-root mcphub can write to it
+      - ./mcphub/data:/app/data
+    ports:
+      - "127.0.0.1:8800:3000"
+    depends_on: [mcp-searxng, fetch, crawl4ai]
+    networks: [mcpnet]
+    restart: unless-stopped
+
+networks:
+  mcpnet:
+    driver: bridge
